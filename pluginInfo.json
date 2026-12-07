@@ -1,0 +1,37 @@
+{
+  "$schema": "https://raw.githubusercontent.com/FalconChristmas/fpp-plugin-Template/master/pluginInfo.schema.json",
+  "repoName": "fpp-plugin-hepta-sync",
+  "name": "Hepta Sync",
+  "author": "Sevans Technology",
+  "description": "Plays your show's music on every phone in the audience, in sync with the lights, with no app and no FM transmitter. Uploads your songs, publishes the playlist and next show time, and only makes outbound connections.",
+  "homeURL": "https://sevans.io/xlights/sync/",
+  "srcURL": "https://github.com/sevanstechnology/fpp-plugin-hepta-sync.git",
+  "bugURL": "https://github.com/sevanstechnology/fpp-plugin-hepta-sync/issues",
+  "documentation": "https://sevans.io/xlights/sync/docs/",
+  "allowUpdates": 1,
+  "releaseNotesStyle": "gitHistory",
+  "versions": [
+    { "minFPPVersion": "6.0", "maxFPPVersion": "9.99", "branch": "main", "sha": "" },
+    { "minFPPVersion": "10.0", "maxFPPVersion": "0", "branch": "main", "sha": "" },
+    { "minFPPVersion": "11.0", "maxFPPVersion": "0", "branch": "main", "sha": "" }
+  ],
+  "privacy": {
+    "summary": "Sends what is playing, your playlist and your song files to Hepta Sync so visitors' phones can play the show's music in step with the lights.",
+    "sends": [
+      { "to": "Your Hepta Sync server (sevans.io)", "what": "Song playing now, its exact position, pauses and stops", "why": "So phones play the music in step with the lights", "alwaysOn": true },
+      { "to": "Your Hepta Sync server (sevans.io)", "what": "Playlist, next scheduled show time, show name, message and links", "why": "Shown to visitors on the show page", "alwaysOn": true },
+      { "to": "Your Hepta Sync server (sevans.io)", "what": "Audio files from your playlists, once each", "why": "Phones download the songs to play them", "alwaysOn": false },
+      { "to": "Your Hepta Sync server (sevans.io)", "what": "FPP version, hardware type and host name", "why": "Shown on the show owner's dashboard", "alwaysOn": true }
+    ],
+    "collects": [
+      { "what": "A random code per listening phone, listen counts and times", "about": "visitors", "keptDays": null, "canDelete": false, "where": "Hepta Sync cloud (Cloudflare), not on this FPP" }
+    ],
+    "sensors": [],
+    "remoteAccess": "none",
+    "systemChanges": [
+      { "kind": "service", "what": "Runs a small Python background service that starts and stops with fppd" }
+    ],
+    "closedCode": false,
+    "other": "FPP only makes outbound HTTPS connections. Nothing on the internet can reach it through this plugin."
+  }
+}
