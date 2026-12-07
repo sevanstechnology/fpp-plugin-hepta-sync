@@ -87,7 +87,7 @@ $hsBase = rtrim($hsCfg['server'], '/');
 $hsListen = preg_match('#/xlights$#', $hsBase) ? 'https://sevans.io/lights' : ($hsCfg['show'] ? $hsBase . '/s/' . $hsCfg['show'] : '');
 $hsDash = $hsBase . '/dashboard/';
 $hsLinksText = implode("\n", array_map(function ($l) { return $l['label'] . ' | ' . $l['url']; }, $hsCfg['links']));
-$hsTiming = ($hsStatus['multisync'] ?? '') === 'receiving' ? 'MultiSync' : 'Status polling' . ((($hsStatus['positionResolution'] ?? '') === '1s') ? ' (1 s)' : '');
+$hsTiming = ($hsStatus['multisync'] ?? '') === 'receiving' ? 'MultiSync' : ((($hsStatus['positionResolution'] ?? '') === '1s') ? 'FPP status (1 s)' : 'FPP status (ms)');
 
 // songs in the music folder, and which ones Hepta Sync already has
 $hsUploaded = array_flip($hsStatus['uploaded'] ?? array());
@@ -182,7 +182,7 @@ $hsMark = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="
         <label for="uploadMedia">Upload my songs</label><label class="hs-switch"><input type="checkbox" id="uploadMedia" name="uploadMedia" <?php if ($hsCfg['uploadMedia']) echo 'checked'; ?>><span></span></label>
         <div class="hs-help">Songs in your playlists upload once so phones can play them, with their album art. Changed files upload again.</div>
         <label for="multisync">Use MultiSync timing</label><label class="hs-switch"><input type="checkbox" id="multisync" name="multisync" <?php if ($hsCfg['multisync']) echo 'checked'; ?>><span></span></label>
-        <div class="hs-help">Tightest timing. Turn on MultiSync in FPP (Status/Control › MultiSync, <i>Send MultiSync</i>, Multicast).</div>
+        <div class="hs-help">Used when FPP's MultiSync packets can be heard. FPP 7 and newer already report the song position to the millisecond, so this is optional.</div>
         <label for="offsetMs">Timing nudge (ms)</label><input type="number" id="offsetMs" name="offsetMs" value="<?php echo $e($hsCfg['offsetMs']); ?>" step="5" style="max-width:160px">
         <div class="hs-help">If every phone sounds early compared with the lights, raise this; late, lower it. Usually 0 to 100.</div>
       </div>

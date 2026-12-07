@@ -31,7 +31,7 @@ LOG_FILE = os.path.join(MEDIA_DIR, "logs", "hepta-sync.log")
 UPLOAD_ALL_FLAG = os.path.join(MEDIA_DIR, "tmp", "hepta-sync-upload-all")
 FPP_API = os.environ.get("HEPTA_FPP_API", "http://127.0.0.1/api")
 MUSIC_DIR = os.path.join(MEDIA_DIR, "music")
-VERSION = "2026.12.07.1"
+VERSION = "2026.12.07.2"
 
 MULTISYNC_PORT = 32320
 MULTISYNC_GROUP = "239.70.80.80"
@@ -265,17 +265,24 @@ class Tracker:
 tracker = Tracker()
 
 
-def parse_pos_ms(st):
+def parse_pos(st):
+    """(position in ms, True if FPP reports it finer than whole seconds)"""
     for k in ("milliseconds_elapsed", "seconds_played", "seconds_elapsed"):
         v = st.get(k)
         if v in (None, ""):
             continue
         try:
-            v = float(v)
+            f = float(v)
         except (TypeError, ValueError):
             continue
-        return v if k.startswith("milli") else v * 1000.0
-    return None
+        if k.startswith("milli"):
+            return f, True
+        return f * 1000.0, ("." in str(v))
+    return None, False
+
+
+def parse_pos_ms(st):
+    return parse_pos(st)[0]
 
 
 last_status = {}
@@ -303,9 +310,9 @@ def poll_thread():
         last_status = st or {}
         name = (st.get("status_name") or "").lower()
         song = st.get("current_song") or ""
-        pos = parse_pos_ms(st)
+        pos, fine = parse_pos(st)
         if name == "playing" and song and pos is not None:
-            coarse = abs(pos - round(pos / 1000) * 1000) < 0.5
+            coarse = not fine
             if not coarse:
                 tracker.observe("playing", song, pos, mid, "poll")
             elif prev and prev[2] == song and pos - prev[0] == 1000 and t1 - prev[1] < 400:
@@ -340,7 +347,7 @@ def multisync_thread():
         mreq = struct.pack("4sl", socket.inet_aton(MULTISYNC_GROUP), socket.INADDR_ANY)
         s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, mreq)
     except OSError as e:
-        log("MultiSync listener not available, using status polling only:", e)
+        log("FPP itself is using the MultiSync port, so timing comes from FPP's status instead (precise to the millisecond on FPP 7+)")
         set_status(multisync="unavailable")
         return
     log("listening for FPP MultiSync packets")
@@ -596,6 +603,20 @@ def player_details():
             "offsetMs": cfg["offsetMs"] or 0, "clockRttMs": round(clock.rtt or 0, 1)}
 
 
+def parse_next_start(text):
+    """'Mon Dec  7 @ 05:11 PM - (Everyday)' -> {"start": epoch ms, "label": text}, in this FPP's local time."""
+    import datetime
+    try:
+        part = " ".join(text.split(" - ")[0].replace("@", " ").split())  # 'Mon Dec 7 05:11 PM'
+        now = datetime.datetime.now()
+        dt = datetime.datetime.strptime(f"{part} {now.year}", "%a %b %d %I:%M %p %Y")
+        if dt < now - datetime.timedelta(days=180):
+            dt = dt.replace(year=now.year + 1)
+        return {"start": int(time.mktime(dt.timetuple()) * 1000), "label": text.split(" - ")[0].strip()}
+    except (ValueError, OverflowError):
+        return {"start": 0, "label": text.split(" - ")[0].strip()}
+
+
 def info_thread():
     last_body, last_sent = None, 0
     while True:
@@ -606,7 +627,8 @@ def info_thread():
         sched = st.get("scheduler") or {}
         cur = (st.get("current_playlist") or {}).get("playlist") or ""
         nxt = (sched.get("nextPlaylist") or {})
-        name = cur or nxt.get("playlistName") or ""
+        np = st.get("next_playlist") or {}  # FPP 10: {"playlist": ..., "start_time": "Mon Dec  7 @ 05:11 PM - (Everyday)"}
+        name = cur or nxt.get("playlistName") or np.get("playlist") or ""
         files = playlist_media(name)
         songs = [media_meta(f) for f in files]
         up_next = None
@@ -617,11 +639,13 @@ def info_thread():
                 up_next = songs[i + 1]
         next_show = None
         start = nxt.get("scheduledStartTime")
-        if start and not cur:
+        if start:
             try:
                 next_show = {"start": int(float(start) * 1000), "label": nxt.get("scheduledStartTimeStr", "")}
             except (TypeError, ValueError):
                 pass
+        elif np.get("start_time"):
+            next_show = parse_next_start(np["start_time"])
         body = {
             "playlist": songs, "upNext": up_next, "nextShow": next_show,
             "showTimes": [s for s in (cfg["showTimes"] or []) if s], "message": cfg["message"] or "",
@@ -658,6 +682,7 @@ def info_thread():
 
 def config_thread():
     while True:
+        set_status(configured=cfg.ready)  # keeps the plugin page's "running" check fresh
         if cfg.reload():
             log("config loaded:", cfg["server"], cfg["show"] or "(no show set)", "enabled" if cfg["enabled"] else "disabled")
             clock.samples, clock.offset = [], None
