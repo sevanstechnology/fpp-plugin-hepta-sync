@@ -1,5 +1,5 @@
 <?php
-// Hepta Sync for FPP - (c) Sevans Technology
+// Hepta Show Sync for FPP - (c) Sevans Technology
 // One page with Status, Connection, Show page, Songs and Log tabs, in the same look as Smart Home Tools.
 // The stylesheet and Sevans artwork are inlined so the page works however FPP serves plugin files.
 $hsDir = __DIR__;
@@ -61,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['hs_action'])) {
       $hsMsg = 'Could not save settings to ' . $hsConf;
     } else {
       @chmod($hsConf, 0640);
-      $hsMsg = 'Saved. Hepta Sync picks up changes within a few seconds.';
+      $hsMsg = 'Saved. Hepta Show Sync picks up changes within a few seconds.';
     }
   } elseif ($a === 'uploadAll') {
     @mkdir($hsMedia . '/tmp', 0775, true);
@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['hs_action'])) {
     shell_exec(escapeshellcmd($hsDir . '/scripts/preStop.sh') . ' >/dev/null 2>&1');
     shell_exec(escapeshellcmd($hsDir . '/scripts/postStart.sh') . ' >/dev/null 2>&1');
     sleep(2);
-    $hsMsg = 'Hepta Sync restarted.';
+    $hsMsg = 'Hepta Show Sync restarted.';
   }
 }
 
@@ -84,12 +84,13 @@ $hsCloudOk = $hsRunning && ($hsStatus['cloud'] ?? '') === 'ok';
 $hsLogTail = file_exists($hsLog) ? implode('', array_slice(file($hsLog), -80)) : '';
 $e = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
 $hsBase = rtrim($hsCfg['server'], '/');
-$hsListen = preg_match('#/xlights$#', $hsBase) ? 'https://sevans.io/lights' : ($hsCfg['show'] ? $hsBase . '/s/' . $hsCfg['show'] : '');
+// listener page: the original show has its own page; every other show has /xlights/sync/play/?show=<code>
+$hsListen = !$hsCfg['show'] ? '' : (preg_match('#/xlights$#', $hsBase) ? ($hsCfg['show'] === 'blossom-time' ? 'https://sevans.io/lights' : $hsBase . '/sync/play/?show=' . rawurlencode($hsCfg['show'])) : $hsBase . '/s/' . $hsCfg['show']);
 $hsDash = $hsBase . '/dashboard/';
 $hsLinksText = implode("\n", array_map(function ($l) { return $l['label'] . ' | ' . $l['url']; }, $hsCfg['links']));
 $hsTiming = ($hsStatus['multisync'] ?? '') === 'receiving' ? 'MultiSync' : ((($hsStatus['positionResolution'] ?? '') === '1s') ? 'FPP status (1 s)' : 'FPP status (ms)');
 
-// songs in the music folder, and which ones Hepta Sync already has
+// songs in the music folder, and which ones Hepta Show Sync already has
 $hsUploaded = array_flip($hsStatus['uploaded'] ?? array());
 $hsSongs = array();
 foreach ((array)@scandir($hsMedia . '/music') as $f) {
@@ -105,7 +106,7 @@ $hsMark = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="
   <div class="hs-head">
     <div class="hs-logo-wrap"><?php echo str_replace('<svg ', '<svg class="hs-logo" role="img" aria-label="Sevans Technology" ', hsInline("assets/brand/sevans-logo-for-dark-bg.svg")); ?></div>
     <div class="hs-title">
-      <h2>Hepta Sync</h2>
+      <h2>Hepta Show Sync</h2>
       <span>Your show's music on every phone, in step with the lights</span>
     </div>
     <div class="hs-spacer"></div>
@@ -131,10 +132,10 @@ $hsMark = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="
     <?php if (!$hsConnected): ?>
       <div class="hs-note gold"><b>Connect your show first.</b> Open the <b>Connection</b> tab and paste your show key.</div>
     <?php elseif (!$hsRunning): ?>
-      <div class="hs-note bad"><b>Hepta Sync isn't running.</b> Restart FPPD, or use <b>Start / restart</b> below.</div>
+      <div class="hs-note bad"><b>Hepta Show Sync isn't running.</b> Restart FPPD, or use <b>Start / restart</b> below.</div>
     <?php endif; ?>
     <div class="hs-kpis">
-      <div class="hs-kpi <?php echo $hsCloudOk ? 'ok' : 'bad'; ?>"><b><?php echo $hsCloudOk ? 'Online' : 'Offline'; ?></b><span>Hepta Sync cloud</span></div>
+      <div class="hs-kpi <?php echo $hsCloudOk ? 'ok' : 'bad'; ?>"><b><?php echo $hsCloudOk ? 'Online' : 'Offline'; ?></b><span>Hepta Show Sync cloud</span></div>
       <div class="hs-kpi"><b><?php echo $e($hsStatus['listeners'] ?? 0); ?></b><span>Phones listening now</span></div>
       <div class="hs-kpi"><b><?php echo isset($hsStatus['clockRttMs']) ? '±' . $e(max(1, round($hsStatus['clockRttMs'] / 2))) . ' ms' : '—'; ?></b><span>Clock accuracy</span></div>
       <div class="hs-kpi"><b style="font-size:17px;padding:4px 0"><?php echo $e($hsTiming); ?></b><span>Timing from</span></div>
@@ -157,9 +158,9 @@ $hsMark = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="
       </div>
       <div class="hs-card">
         <div class="hs-brand">This plugin</div>
-        <div class="hs-name">Hepta Sync <?php echo $e($hsStatus['version'] ?? ''); ?></div>
+        <div class="hs-name">Hepta Show Sync <?php echo $e($hsStatus['version'] ?? ''); ?></div>
         <div class="hs-sub">Only connects out to <?php echo $e(parse_url($hsBase, PHP_URL_HOST) ?: $hsBase); ?>. FPP is never reachable from the internet.</div>
-        <form method="post" class="hs-row"><input type="hidden" name="hs_tab" value="status"><button class="hs-btn small" name="hs_action" value="restart">Start / restart Hepta Sync</button></form>
+        <form method="post" class="hs-row"><input type="hidden" name="hs_tab" value="status"><button class="hs-btn small" name="hs_action" value="restart">Start / restart Hepta Show Sync</button></form>
       </div>
     </div>
     <?php if (!empty($hsStatus['errors'])): ?>
@@ -177,7 +178,7 @@ $hsMark = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="
       <div class="hs-form">
         <label for="enabled">Enabled</label><label class="hs-switch"><input type="checkbox" id="enabled" name="enabled" <?php if ($hsCfg['enabled']) echo 'checked'; ?>><span></span></label>
         <label for="server">Server</label><input type="text" id="server" name="server" value="<?php echo $e($hsCfg['server']); ?>">
-        <label for="show">Show code</label><input type="text" id="show" name="show" value="<?php echo $e($hsCfg['show']); ?>" placeholder="blossom-time">
+        <label for="show">Show code</label><input type="text" id="show" name="show" value="<?php echo $e($hsCfg['show']); ?>" placeholder="from my.sevans.io › Light shows">
         <label for="key">Show key</label><input type="password" id="key" name="key" value="" placeholder="<?php echo $hsCfg['key'] ? 'Saved - leave blank to keep' : 'Paste your show key'; ?>" autocomplete="off">
         <label for="uploadMedia">Upload my songs</label><label class="hs-switch"><input type="checkbox" id="uploadMedia" name="uploadMedia" <?php if ($hsCfg['uploadMedia']) echo 'checked'; ?>><span></span></label>
         <div class="hs-help">Songs in your playlists upload once so phones can play them, with their album art. Changed files upload again.</div>
@@ -219,11 +220,11 @@ $hsMark = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="
       <form method="post" style="display:contents"><input type="hidden" name="hs_tab" value="songs"><button class="hs-btn" name="hs_action" value="uploadAll">Upload every song</button></form>
       <a class="hs-btn" href="<?php echo $e($hsDash); ?>#tracks" target="_blank">Edit titles and art</a>
     </div>
-    <div class="hs-note">Songs in your scheduled playlists upload by themselves. <b><?php echo $hsUpCount; ?> of <?php echo count($hsSongs); ?></b> songs in your music folder are on Hepta Sync.</div>
+    <div class="hs-note">Songs in your scheduled playlists upload by themselves. <b><?php echo $hsUpCount; ?> of <?php echo count($hsSongs); ?></b> songs in your music folder are on Hepta Show Sync.</div>
     <?php if (!$hsSongs): ?>
       <div class="hs-empty"><span class="big">♪</span>No songs in FPP's music folder yet.</div>
     <?php else: ?>
-      <table class="hs-table" id="hsSongs"><thead><tr><th>Song</th><th>Size</th><th>Hepta Sync</th></tr></thead><tbody>
+      <table class="hs-table" id="hsSongs"><thead><tr><th>Song</th><th>Size</th><th>Hepta Show Sync</th></tr></thead><tbody>
       <?php foreach ($hsSongs as $s) echo '<tr><td>' . $e($s['name']) . '</td><td style="color:var(--hs-slate);white-space:nowrap">' . number_format($s['size'] / 1e6, 1) . ' MB</td><td>' . ($s['up'] ? '<span class="hs-pill show">Uploaded</span>' : '<span class="hs-pill">Not yet</span>') . '</td></tr>'; ?>
       </tbody></table>
     <?php endif; ?>
@@ -236,7 +237,7 @@ $hsMark = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="
     <div class="hs-note hs-also"><span><b>Smart Home Tools</b> puts Kasa, Tapo, WiZ, WLED, Govee, Hue and more in your FPP shows, on your own network. <a href="https://github.com/sevanstechnology/fpp-plugin-smarthome-tools" target="_blank">Get it in the Plugin Manager</a>.</span></div>
   </section>
 
-  <div class="hs-foot"><?php echo str_replace('<svg ', '<svg height="20" width="20" ', hsInline("assets/brand/sevans-mark-on-dark.svg")); ?> Sevans Technology &middot; Hepta Sync for FPP &middot; <a href="https://sevans.io/xlights/sync/docs/" target="_blank">Docs</a></div>
+  <div class="hs-foot"><?php echo str_replace('<svg ', '<svg height="20" width="20" ', hsInline("assets/brand/sevans-mark-on-dark.svg")); ?> Sevans Technology &middot; Hepta Show Sync for FPP &middot; <a href="https://sevans.io/xlights/sync/docs/" target="_blank">Docs</a></div>
 </div>
 
 <script>

@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/FalconChristmas/fpp-plugin-Template/master/pluginInfo.schema.json",
   "repoName": "fpp-plugin-hepta-sync",
-  "name": "Hepta Sync",
+  "name": "Hepta Show Sync",
   "author": "Sevans Technology",
   "description": "Plays your show's music on every phone in the audience, in sync with the lights, with no app and no FM transmitter. Uploads your songs, publishes the playlist and next show time, and only makes outbound connections.",
   "homeURL": "https://sevans.io/xlights/sync/",
@@ -31,28 +31,28 @@
     }
   ],
   "privacy": {
-    "summary": "Sends what is playing, your playlist and your song files to Hepta Sync so visitors' phones can play the show's music in step with the lights.",
+    "summary": "Sends what is playing, your playlist and your song files to Hepta Show Sync so visitors' phones can play the show's music in step with the lights.",
     "sends": [
       {
-        "to": "Your Hepta Sync server (sevans.io)",
+        "to": "Your Hepta Show Sync server (sevans.io)",
         "what": "Song playing now, its exact position, pauses and stops",
         "why": "So phones play the music in step with the lights",
         "alwaysOn": true
       },
       {
-        "to": "Your Hepta Sync server (sevans.io)",
+        "to": "Your Hepta Show Sync server (sevans.io)",
         "what": "Playlist, next scheduled show time, show name, message and links",
         "why": "Shown to visitors on the show page",
         "alwaysOn": true
       },
       {
-        "to": "Your Hepta Sync server (sevans.io)",
+        "to": "Your Hepta Show Sync server (sevans.io)",
         "what": "Audio files from your playlists and their album art, once each",
         "why": "Phones download the songs to play them",
         "alwaysOn": false
       },
       {
-        "to": "Your Hepta Sync server (sevans.io)",
+        "to": "Your Hepta Show Sync server (sevans.io)",
         "what": "FPP version, hardware type and host name",
         "why": "Shown on the show owner's dashboard",
         "alwaysOn": true
@@ -64,7 +64,7 @@
         "about": "visitors",
         "keptDays": null,
         "canDelete": false,
-        "where": "Hepta Sync cloud (Cloudflare), not on this FPP"
+        "where": "Hepta Show Sync cloud (Cloudflare), not on this FPP"
       }
     ],
     "sensors": [],

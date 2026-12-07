@@ -31,7 +31,7 @@ LOG_FILE = os.path.join(MEDIA_DIR, "logs", "hepta-sync.log")
 UPLOAD_ALL_FLAG = os.path.join(MEDIA_DIR, "tmp", "hepta-sync-upload-all")
 FPP_API = os.environ.get("HEPTA_FPP_API", "http://127.0.0.1/api")
 MUSIC_DIR = os.path.join(MEDIA_DIR, "music")
-VERSION = "2026.12.07.2"
+VERSION = "2026.12.07.3"
 
 MULTISYNC_PORT = 32320
 MULTISYNC_GROUP = "239.70.80.80"
