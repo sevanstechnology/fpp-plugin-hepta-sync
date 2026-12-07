@@ -11,6 +11,9 @@ Python 3 standard library only.
 import hashlib
 import json
 import os
+import shutil
+import subprocess
+import tempfile
 import socket
 import struct
 import sys
@@ -28,7 +31,7 @@ LOG_FILE = os.path.join(MEDIA_DIR, "logs", "hepta-sync.log")
 UPLOAD_ALL_FLAG = os.path.join(MEDIA_DIR, "tmp", "hepta-sync-upload-all")
 FPP_API = os.environ.get("HEPTA_FPP_API", "http://127.0.0.1/api")
 MUSIC_DIR = os.path.join(MEDIA_DIR, "music")
-VERSION = "2026.12.06.1"
+VERSION = "2026.12.07.1"
 
 MULTISYNC_PORT = 32320
 MULTISYNC_GROUP = "239.70.80.80"
@@ -445,6 +448,7 @@ class Uploader:
         self.queue = []
         self.cv = threading.Condition()
         self.done = {}  # name -> (size, mtime, sha)
+        self.art_done = {}  # name -> mtime
 
     def want(self, name, urgent=False):
         with self.cv:
@@ -496,6 +500,8 @@ class Uploader:
             r, _ = cloud("HEAD", path, raw=True)
             if (r.headers.get("X-Hepta-Sha256") or "") == sha:
                 self.done[name] = (st.st_size, st.st_mtime, sha)
+                set_status(uploaded=sorted(self.done))
+                self.upload_art(name, p, st.st_mtime)
                 return
         except urllib.error.HTTPError as e:
             if e.code != 404:
@@ -506,8 +512,38 @@ class Uploader:
             cloud("PUT", path, f, timeout=300, headers={
                 "Content-Length": str(st.st_size), "Content-Type": guess_type(name), "X-Hepta-Sha256": sha})
         self.done[name] = (st.st_size, st.st_mtime, sha)
-        set_status(uploading="", lastUpload=name)
+        set_status(uploading="", lastUpload=name, uploaded=sorted(self.done))
         log("uploaded", name)
+        self.upload_art(name, p, st.st_mtime)
+
+    def upload_art(self, name, path, mtime):
+        """Send the album art inside the song file (if any) so phones can show it."""
+        if self.art_done.get(name) == mtime:
+            return
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            self.art_done[name] = mtime
+            return
+        fd, out = tempfile.mkstemp(suffix=".jpg")
+        os.close(fd)
+        try:
+            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", path, "-an", "-frames:v", "1",
+                            "-vf", "scale='min(500,iw)':-2", out], timeout=60, check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            size = os.path.getsize(out)
+            if size > 0:
+                with open(out, "rb") as f:
+                    cloud("PUT", f"/api/show/{cfg['show']}/art/{urllib.parse.quote(name)}?from=file", f, timeout=60,
+                          headers={"Content-Length": str(size), "Content-Type": "image/jpeg"})
+                log("album art sent for", name)
+            self.art_done[name] = mtime
+        except Exception as e:
+            note_error(f"album art {name}: {e}")
+        finally:
+            try:
+                os.remove(out)
+            except OSError:
+                pass
 
 
 def guess_type(name):
