@@ -31,7 +31,7 @@ LOG_FILE = os.path.join(MEDIA_DIR, "logs", "hepta-sync.log")
 UPLOAD_ALL_FLAG = os.path.join(MEDIA_DIR, "tmp", "hepta-sync-upload-all")
 FPP_API = os.environ.get("HEPTA_FPP_API", "http://127.0.0.1/api")
 MUSIC_DIR = os.path.join(MEDIA_DIR, "music")
-VERSION = "2026.12.07.4"
+VERSION = "2026.12.07.5"
 
 MULTISYNC_PORT = 32320
 MULTISYNC_GROUP = "239.70.80.80"
@@ -682,6 +682,37 @@ def info_thread():
                 time.sleep(20)
 
 
+# ---------------------------------------------------------------------------- song requests
+def request_thread():
+    """Paid song requests ("buy me a coffee, pick a song"): queue the song to play right after the current one.
+    Uses FPP's "Insert Playlist After Current" command on the running playlist, limited to the requested item."""
+    while True:
+        time.sleep(6)
+        if not cfg.ready:
+            continue
+        try:
+            nxt = (cloud("GET", f"/api/show/{cfg['show']}/requests/next", timeout=6) or {}).get("request")
+            if not nxt:
+                continue
+            st = fpp("/fppd/status", timeout=2) or {}
+            name = (st.get("current_playlist") or {}).get("playlist") or ""
+            if st.get("status_name") != "playing" or not name:
+                continue  # only while a playlist is running
+            pl = fpp("/playlist/" + urllib.parse.quote(name), timeout=4) or {}
+            items = [e for e in (pl.get("mainPlaylist") or [])]
+            pos = next((i + 1 for i, e in enumerate(items) if e.get("enabled") is not False and e.get("mediaName") == nxt["file"]), 0)
+            if not pos:
+                log("request: not in the running playlist:", nxt["file"])
+                cloud("POST", f"/api/show/{cfg['show']}/requests/{nxt['id']}", {"status": "declined"}, timeout=6)
+                continue
+            http("POST", FPP_API + "/command", {"command": "Insert Playlist After Current", "args": [name, str(pos), str(pos), "false"]}, timeout=4)
+            cloud("POST", f"/api/show/{cfg['show']}/requests/{nxt['id']}", {"status": "queued"}, timeout=6)
+            log("request queued next:", nxt.get("title") or nxt["file"], "for", nxt.get("name") or "a visitor")
+        except Exception as e:
+            note_error(f"song request: {e}")
+            time.sleep(10)
+
+
 def config_thread():
     while True:
         set_status(configured=cfg.ready)  # keeps the plugin page's "running" check fresh
@@ -696,7 +727,7 @@ def main():
     cfg.reload()
     log(f"Hepta Sync for FPP {VERSION} starting")
     set_status(state="running")
-    for fn in (config_thread, clock_thread, poll_thread, multisync_thread, sender_thread, info_thread, uploader.run):
+    for fn in (config_thread, clock_thread, poll_thread, multisync_thread, sender_thread, info_thread, uploader.run, request_thread):
         threading.Thread(target=fn, daemon=True, name=fn.__name__).start()
     while True:
         time.sleep(3600)
