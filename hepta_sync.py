@@ -31,7 +31,7 @@ LOG_FILE = os.path.join(MEDIA_DIR, "logs", "hepta-sync.log")
 UPLOAD_ALL_FLAG = os.path.join(MEDIA_DIR, "tmp", "hepta-sync-upload-all")
 FPP_API = os.environ.get("HEPTA_FPP_API", "http://127.0.0.1/api")
 MUSIC_DIR = os.path.join(MEDIA_DIR, "music")
-VERSION = "2026.12.07.3"
+VERSION = "2026.12.07.4"
 
 MULTISYNC_PORT = 32320
 MULTISYNC_GROUP = "239.70.80.80"
@@ -443,6 +443,8 @@ def sender_thread():
                 log("now", state, file or "")
         except urllib.error.HTTPError as e:
             note_error(f"state update refused: {e.code} {e.read()[:200]!r}")
+            # make the page say why instead of showing a stale "Connected"
+            set_status(cloud={401: "key not accepted - check the show code and key", 403: "show paused", 404: "no show with that code"}.get(e.code, f"refused ({e.code})"))
             time.sleep(5)
         except Exception as e:
             note_error(f"state update failed: {e}")
